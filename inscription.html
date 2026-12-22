@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Inscrivez ou mettez à jour le profil d’un artisan sur ArtisansBenin.">
+  <title>S'inscrire — ArtisansBenin</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <style>
+    .form-card { background:#fff; border:1px solid var(--bordure); border-radius:var(--radius); padding:28px; max-width:560px; margin:24px auto 60px; }
+    .form-titre { font-size:20px; font-weight:700; margin-bottom:6px; }
+    .form-sous-titre { font-size:14px; color:var(--texte-sec); margin-bottom:24px; }
+    .form-groupe { margin-bottom:18px; }
+    .form-label { display:block; font-size:13px; font-weight:600; color:var(--texte-sec); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.04em; }
+    .form-input, .form-select, .form-textarea {
+      width:100%; padding:10px 14px; border:1px solid var(--bordure);
+      border-radius:var(--radius-sm); font-size:15px; font-family:inherit;
+      background:var(--fond); color:var(--texte); transition:border-color 0.15s;
+    }
+    .form-input:focus, .form-select:focus, .form-textarea:focus { outline:none; border-color:var(--vert); background:#fff; }
+    .form-textarea { resize:vertical; min-height:90px; }
+    .form-rangee { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .form-aide { font-size:12px; color:var(--texte-hint); margin-top:4px; }
+    .services-grille { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+    .service-check { display:none; }
+    .service-tag {
+      padding:5px 12px; border-radius:20px; font-size:13px; border:1px solid var(--bordure);
+      background:#fff; color:var(--texte-sec); cursor:pointer; transition:all 0.15s; user-select:none;
+    }
+    .service-check:checked + .service-tag { background:var(--vert-clair); color:var(--vert-dark); border-color:#5DCAA5; }
+    .btn-soumettre {
+      width:100%; height:52px; background:var(--vert); color:white; border:none;
+      border-radius:var(--radius); font-size:16px; font-weight:700; cursor:pointer; transition:background 0.15s;
+      margin-top:8px;
+    }
+    .btn-soumettre:hover { background:var(--vert-dark); }
+    .btn-soumettre:disabled { background:var(--texte-hint); cursor:not-allowed; }
+    .alerte { padding:14px 16px; border-radius:var(--radius-sm); font-size:14px; margin-bottom:16px; display:none; }
+    .alerte-succes { background:#E1F5EE; color:#0F6E56; border:1px solid #5DCAA5; }
+    .alerte-erreur { background:#FAECE7; color:#993C1D; border:1px solid #F0997B; }
+    .maps-modal { position:fixed; inset:0; background:rgba(15,22,36,0.56); display:none; align-items:center; justify-content:center; z-index:2000; padding:20px; }
+    .maps-modal.visible { display:flex; }
+    .maps-modal-content { width:min(960px, 100%); background:#fff; border-radius:24px; padding:18px; box-shadow:0 30px 60px rgba(0,0,0,0.25); }
+    .maps-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+    .maps-header h3 { margin:0; font-size:1.1rem; }
+    .maps-close { border:none; background:#f5f7fb; border-radius:12px; width:36px; height:36px; font-size:18px; cursor:pointer; }
+    .maps-toolbar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+    .maps-search { flex:1; min-width:200px; height:42px; border:1px solid var(--bordure); border-radius:12px; padding:0 14px; font-size:14px; }
+    .maps-confirm { height:42px; border:none; background:var(--vert); color:#fff; border-radius:12px; font-weight:700; padding:0 18px; cursor:pointer; }
+    .maps-map { height:420px; width:100%; border-radius:18px; overflow:hidden; border:1px solid var(--bordure); }
+    .maps-status { margin-top:12px; font-size:13px; color:var(--texte-sec); }
+    @media(max-width:500px) { .form-rangee { grid-template-columns:1fr; } .maps-map { height:340px; } }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="index.html" class="logo">
+        <div class="logo-icon">🔧</div>
+        ArtisansBenin
+      </a>
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Accueil</a>
+        <a href="artisans.html" class="nav-link">Artisans</a>
+        <a href="admin.html" class="nav-link admin-link">Admin</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-hero compact-hero form-hero">
+    <div class="page-hero-surface">
+      <div>
+        <span class="eyebrow">Rejoignez la plateforme</span>
+        <h1>Inscrivez un artisan</h1>
+      </div>
+      <div class="page-mini-stats">
+        <span>✨ Simple</span>
+        <span>🚀 Rapide</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="max-width:560px;margin:0 auto;padding:0 16px">
+
+    <div class="form-card">
+      <div class="form-titre">📝 Inscrire un artisan</div>
+      <div class="form-sous-titre">Remplissez le formulaire. L'artisan sera visible immédiatement sur la plateforme.</div>
+
+      <div class="alerte alerte-succes" id="alerte-succes">
+        ✅ Inscription réussie ! L'artisan est maintenant visible sur la plateforme.
+        <br><a href="artisans.html" style="color:var(--vert-dark);font-weight:600">Voir la liste des artisans →</a>
+      </div>
+      <div class="alerte alerte-erreur" id="alerte-erreur"></div>
+
+      <!-- NOM & MÉTIER -->
+      <div class="form-rangee">
+        <div class="form-groupe">
+          <label class="form-label">Nom complet *</label>
+          <input type="text" class="form-input" id="nom" placeholder="Ex: Kokou Mensah" required>
+        </div>
+        <div class="form-groupe">
+          <label class="form-label">Métier *</label>
+          <select class="form-select" id="metier" required>
+            <option value="">-- Choisir --</option>
+            <option>Plombier</option>
+            <option>Électricien</option>
+            <option>Coiffeur</option>
+            <option>Maçon</option>
+            <option>Mécanicien</option>
+            <option>Menuisier</option>
+            <option>Couturier</option>
+            <option>Peintre</option>
+            <option>Autre</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- VILLE & QUARTIER -->
+      <div class="form-rangee">
+        <div class="form-groupe">
+          <label class="form-label">Ville *</label>
+          <select class="form-select" id="ville" required>
+            <option value="">-- Choisir --</option>
+            <option>Cotonou</option>
+            <option>Abomey-Calavi</option>
+            <option>Porto-Novo</option>
+          </select>
+        </div>
+        <div class="form-groupe">
+          <label class="form-label">Quartier *</label>
+          <input type="text" class="form-input" id="quartier" placeholder="Ex: Akpakpa" required>
+        </div>
+      </div>
+
+      <!-- LOCALISATION GOOGLE MAPS -->
+      <div class="form-groupe">
+        <label class="form-label">Adresse / localisation *</label>
+        <input type="text" class="form-input" id="adresse" placeholder="Ex: Akpakpa, Cotonou, Bénin" required>
+        <p class="form-aide">Saisissez une adresse ou cliquez sur le bouton ci-dessous pour choisir un point sur Google Maps.</p>
+        <div class="admin-actions compact" style="margin-top:10px;">
+          <button class="btn-secondary-light" type="button" id="btn-google-maps" onclick="ouvrirGoogleMapsPicker()">📍 Choisir sur Google Maps</button>
+        </div>
+        <input type="hidden" id="latitude">
+        <input type="hidden" id="longitude">
+      </div>
+
+      <!-- TÉLÉPHONE & WHATSAPP -->
+      <div class="form-rangee">
+        <div class="form-groupe">
+          <label class="form-label">Téléphone *</label>
+          <input type="tel" class="form-input" id="telephone" placeholder="+229 97 00 00 00" required>
+        </div>
+        <div class="form-groupe">
+          <label class="form-label">Numéro WhatsApp</label>
+          <input type="tel" class="form-input" id="whatsapp" placeholder="22997000000">
+          <p class="form-aide">Sans le + ni les espaces</p>
+        </div>
+      </div>
+
+      <!-- EXPÉRIENCE -->
+      <div class="form-groupe">
+        <label class="form-label">Années d'expérience</label>
+        <select class="form-select" id="experience">
+          <option value="">-- Choisir --</option>
+          <option>Moins d'1 an</option>
+          <option>1 à 3 ans</option>
+          <option>3 à 5 ans</option>
+          <option>5 à 10 ans</option>
+          <option>Plus de 10 ans</option>
+        </select>
+      </div>
+
+      <div class="form-groupe">
+        <label class="form-label">Disponibilité *</label>
+        <select class="form-select" id="disponibilite" required>
+          <option value="oui">Disponible</option>
+          <option value="non">Occupé / indisponible</option>
+        </select>
+      </div>
+
+      <!-- DESCRIPTION -->
+      <div class="form-groupe">
+        <label class="form-label">Description (optionnel)</label>
+        <textarea class="form-textarea" id="description" placeholder="Décrivez brièvement votre travail, votre spécialité, vos atouts…"></textarea>
+      </div>
+
+      <!-- SERVICES -->
+      <div class="form-groupe">
+        <label class="form-label">Services proposés (optionnel)</label>
+        <p class="form-aide" style="margin-bottom:8px">Sélectionnez tout ce qui s'applique</p>
+        <div class="services-grille">
+          <label><input type="checkbox" class="service-check" value="Installation"><span class="service-tag">Installation</span></label>
+          <label><input type="checkbox" class="service-check" value="Réparation"><span class="service-tag">Réparation</span></label>
+          <label><input type="checkbox" class="service-check" value="Dépannage urgent"><span class="service-tag">Dépannage urgent</span></label>
+          <label><input type="checkbox" class="service-check" value="Devis gratuit"><span class="service-tag">Devis gratuit</span></label>
+          <label><input type="checkbox" class="service-check" value="À domicile"><span class="service-tag">À domicile</span></label>
+          <label><input type="checkbox" class="service-check" value="Sur mesure"><span class="service-tag">Sur mesure</span></label>
+          <label><input type="checkbox" class="service-check" value="Livraison incluse"><span class="service-tag">Livraison incluse</span></label>
+          <label><input type="checkbox" class="service-check" value="Week-end possible"><span class="service-tag">Week-end possible</span></label>
+        </div>
+      </div>
+
+      <button class="btn-soumettre" id="btn-soumettre" onclick="inscrireArtisan()">
+        ✅ Inscrire cet artisan
+      </button>
+    </div>
+
+  </div>
+
+  <footer class="footer">
+    <strong>ArtisansBenin</strong> — La plateforme des artisans du Bénin
+  </footer>
+
+  <div class="chatbot-widget" id="chatbot-widget">
+    <div id="chatbot-panel" class="chatbot-panel hidden">
+      <div class="chatbot-header">
+        <div>
+          <strong>ArtisansBenin AI</strong>
+          <small>Assistant en ligne</small>
+        </div>
+        <button type="button" id="chatbot-close" class="chatbot-close" aria-label="Fermer le chat">✕</button>
+      </div>
+      <div id="chatbot-messages" class="chatbot-messages"></div>
+      <form id="chatbot-form" class="chatbot-form">
+        <input id="chatbot-input" type="text" placeholder="Posez votre question..." maxlength="500" autocomplete="off" />
+        <button type="submit">Envoyer</button>
+      </form>
+    </div>
+    <button type="button" id="chatbot-toggle" class="chatbot-toggle" aria-label="Ouvrir le chat">💬</button>
+  </div>
+
+  <script src="js/config.local.js"></script>
+  <script src="js/config.js"></script>
+  <script>
+    const activeGoogleMapsKey = window.getGoogleMapsApiKey ? window.getGoogleMapsApiKey() : (window.GOOGLE_MAPS_API_KEY || 'YOUR_GOOGLE_MAPS_API_KEY_HERE');
+    window.GOOGLE_MAPS_API_KEY = activeGoogleMapsKey;
+
+    let googlePickerState = null;
+
+    function ensureGoogleMapsPickerModal() {
+      const existing = document.getElementById('google-maps-picker-modal');
+      if (existing) return existing;
+
+      const modal = document.createElement('div');
+      modal.id = 'google-maps-picker-modal';
+      modal.className = 'maps-modal';
+      modal.innerHTML = `
+        <div class="maps-modal-content">
+          <div class="maps-header">
+            <h3>Choisir la localisation</h3>
+            <button type="button" class="maps-close" aria-label="Fermer" onclick="document.getElementById('google-maps-picker-modal').classList.remove('visible')">×</button>
+          </div>
+          <div class="maps-toolbar">
+            <input id="google-maps-search" class="maps-search" type="text" placeholder="Rechercher une adresse, un quartier ou un lieu...">
+            <button type="button" class="maps-confirm" onclick="appliquerCoordonneesGoogleMap()">Valider la position</button>
+          </div>
+          <div id="google-map-picker" class="maps-map"></div>
+          <div id="google-map-status" class="maps-status">Cliquez sur la carte ou choisissez une adresse pour positionner l'artisan.</div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      return modal;
+    }
+
+    function setGoogleMapStatus(message) {
+      const status = document.getElementById('google-map-status');
+      if (status) status.textContent = message;
+    }
+
+    function appliquerCoordonneesGoogleMap() {
+      const latInput = document.getElementById('latitude');
+      const lngInput = document.getElementById('longitude');
+      const adresseInput = document.getElementById('adresse');
+      if (!latInput || !lngInput || !adresseInput || !googlePickerState) return;
+
+      const lat = googlePickerState.marker.getPosition().lat();
+      const lng = googlePickerState.marker.getPosition().lng();
+      latInput.value = lat;
+      lngInput.value = lng;
+
+      const formattedAddress = googlePickerState.lastAddress || adresseInput.value || 'Position sélectionnée sur Google Maps';
+      adresseInput.value = formattedAddress;
+
+      const modal = document.getElementById('google-maps-picker-modal');
+      if (modal) modal.classList.remove('visible');
+      setGoogleMapStatus('Position validée : ' + formattedAddress);
+    }
+
+    function updateGoogleMapSelection(lat, lng, formattedAddress) {
+      if (!googlePickerState || !googlePickerState.map) return;
+      const position = { lat, lng };
+      googlePickerState.map.setCenter(position);
+      googlePickerState.marker.setPosition(position);
+      googlePickerState.lastAddress = formattedAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      const adresseInput = document.getElementById('adresse');
+      if (adresseInput) adresseInput.value = googlePickerState.lastAddress;
+      document.getElementById('latitude').value = lat;
+      document.getElementById('longitude').value = lng;
+      setGoogleMapStatus('Adresse sélectionnée : ' + googlePickerState.lastAddress);
+    }
+
+    function ouvrirGoogleMapsPicker() {
+      const apiKey = window.getGoogleMapsApiKey ? window.getGoogleMapsApiKey() : (window.GOOGLE_MAPS_API_KEY || 'YOUR_GOOGLE_MAPS_API_KEY_HERE');
+      if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY_HERE') {
+        const manualKey = window.prompt('Collez votre clé Google Maps pour activer la sélection de localisation :');
+        if (!manualKey || !manualKey.trim()) {
+          alert('Aucune clé Google Maps n\'a été fournie. La sélection de localisation reste désactivée.');
+          return;
+        }
+        const cleanedKey = manualKey.trim();
+        try {
+          localStorage.setItem('artisansbenin-google-maps-key', cleanedKey);
+        } catch (e) {}
+        window.GOOGLE_MAPS_API_KEY = cleanedKey;
+        ouvrirGoogleMapsPicker();
+        return;
+      }
+
+      const adresseInput = document.getElementById('adresse');
+      if (!adresseInput) return;
+
+      const modal = ensureGoogleMapsPickerModal();
+      modal.classList.add('visible');
+
+      if (!window.google || !window.google.maps || !window.google.maps.places) {
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`;
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          initGoogleMapsAutocomplete();
+        };
+        document.head.appendChild(script);
+        return;
+      }
+
+      initGoogleMapsAutocomplete();
+    }
+
+    function initGoogleMapsAutocomplete() {
+      const input = document.getElementById('google-maps-search');
+      const mapElement = document.getElementById('google-map-picker');
+      const adresseInput = document.getElementById('adresse');
+      if (!input || !mapElement || !adresseInput || !window.google || !window.google.maps || !window.google.maps.places) return;
+
+      if (!googlePickerState) {
+        const initialLat = Number(document.getElementById('latitude').value || window.GOOGLE_MAPS_DEFAULT_CENTER.lat || 6.3703);
+        const initialLng = Number(document.getElementById('longitude').value || window.GOOGLE_MAPS_DEFAULT_CENTER.lng || 2.3912);
+        const map = new window.google.maps.Map(mapElement, {
+          center: { lat: initialLat, lng: initialLng },
+          zoom: 12,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false
+        });
+
+        const marker = new window.google.maps.Marker({
+          position: { lat: initialLat, lng: initialLng },
+          map,
+          draggable: true,
+          title: 'Position artisan'
+        });
+
+        googlePickerState = { map, marker, lastAddress: adresseInput.value || 'Position sélectionnée' };
+
+        marker.addListener('dragend', (event) => {
+          const lat = event.latLng.lat();
+          const lng = event.latLng.lng();
+          const formatted = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          updateGoogleMapSelection(lat, lng, formatted);
+        });
+
+        map.addListener('click', (event) => {
+          const lat = event.latLng.lat();
+          const lng = event.latLng.lng();
+          updateGoogleMapSelection(lat, lng, `${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+        });
+      }
+
+      const autocomplete = new window.google.maps.places.Autocomplete(input, {
+        componentRestrictions: { country: 'bj' },
+        fields: ['formatted_address', 'geometry', 'name'],
+        types: ['establishment', 'geocode']
+      });
+
+      autocomplete.addListener('place_changed', () => {
+        const place = autocomplete.getPlace();
+        if (!place.geometry || !place.geometry.location) return;
+
+        const lat = place.geometry.location.lat();
+        const lng = place.geometry.location.lng();
+        const formattedAddress = place.formatted_address || place.name || input.value;
+        updateGoogleMapSelection(lat, lng, formattedAddress);
+      });
+
+      input.focus();
+      setGoogleMapStatus('Cliquez sur la carte ou choisissez une adresse pour positionner l\'artisan.');
+    }
+
+    const editId = new URLSearchParams(window.location.search).get('edit');
+
+    window.getSupabaseConfigStatus = function () {
+      return !!(
+        window.artisansSupabase &&
+        typeof window.artisansSupabase.from === 'function' &&
+        window.artisansSupabase !== window.__ARTISANS_FALLBACK__
+      );
+    };
+
+    window.ajouterArtisanLocal = function (artisan) {
+      const current = JSON.parse(localStorage.getItem('artisans-benin-local-data') || '[]');
+      const next = Array.isArray(current) ? [...current, artisan] : [artisan];
+      localStorage.setItem('artisans-benin-local-data', JSON.stringify(next));
+      window.artisans = next;
+      return artisan;
+    };
+
+    function remplirFormulaireArtisan(artisan) {
+      if (!artisan) return;
+
+      const fields = {
+        nom: artisan.nom || '',
+        metier: artisan.metier || '',
+        ville: artisan.ville || '',
+        quartier: artisan.quartier || '',
+        adresse: artisan.adresse || '',
+        telephone: artisan.telephone || '',
+        whatsapp: artisan.whatsapp || '',
+        experience: artisan.experience || '',
+        description: artisan.description || ''
+      };
+
+      Object.entries(fields).forEach(([key, value]) => {
+        const el = document.getElementById(key);
+        if (el) el.value = value;
+      });
+
+      const latEl = document.getElementById('latitude');
+      const lngEl = document.getElementById('longitude');
+      if (latEl) latEl.value = artisan.latitude ?? '';
+      if (lngEl) lngEl.value = artisan.longitude ?? '';
+
+      const disponibiliteEl = document.getElementById('disponibilite');
+      if (disponibiliteEl) {
+        disponibiliteEl.value = artisan.disponible === false ? 'non' : 'oui';
+      }
+
+      const servicesSelectionnes = Array.isArray(artisan.services) ? artisan.services : [];
+      document.querySelectorAll('.service-check').forEach(check => {
+        check.checked = servicesSelectionnes.includes(check.value);
+      });
+
+      const title = document.querySelector('.form-titre');
+      if (title) title.textContent = '✏️ Modifier un artisan';
+
+      const btn = document.getElementById('btn-soumettre');
+      if (btn) btn.textContent = '✏️ Enregistrer les modifications';
+    }
+
+    async function chargerArtisanEnEdition() {
+      if (!editId) return;
+
+      let artisan = null;
+      if (window.getSupabaseConfigStatus()) {
+        const { data, error } = await window.artisansSupabase.from('artisans').select('*').eq('id', editId).single();
+        if (!error && data) artisan = data;
+      }
+
+      if (!artisan) {
+        const local = JSON.parse(localStorage.getItem('artisans-benin-local-data') || '[]');
+        artisan = Array.isArray(local) ? local.find(item => String(item.id) === String(editId)) : null;
+      }
+
+      if (artisan) remplirFormulaireArtisan(artisan);
+    }
+
+    chargerArtisanEnEdition();
+
+    async function inscrireArtisan() {
+      const btn = document.getElementById('btn-soumettre');
+      const alerteSucces = document.getElementById('alerte-succes');
+      const alerteErreur = document.getElementById('alerte-erreur');
+
+      alerteSucces.style.display = 'none';
+      alerteErreur.style.display = 'none';
+
+      // Récupérer les valeurs
+      const nom        = window.sanitizeText ? window.sanitizeText(document.getElementById('nom').value, 80) : document.getElementById('nom').value.trim();
+      const metier     = window.sanitizeText ? window.sanitizeText(document.getElementById('metier').value, 60) : document.getElementById('metier').value;
+      const ville      = window.sanitizeText ? window.sanitizeText(document.getElementById('ville').value, 60) : document.getElementById('ville').value;
+      const quartier   = window.sanitizeText ? window.sanitizeText(document.getElementById('quartier').value, 80) : document.getElementById('quartier').value.trim();
+      const telephone  = window.normalizePhone ? window.normalizePhone(document.getElementById('telephone').value) : document.getElementById('telephone').value.trim();
+      const whatsapp   = window.normalizeWhatsapp ? window.normalizeWhatsapp(document.getElementById('whatsapp').value) : document.getElementById('whatsapp').value.trim();
+      const experience = window.sanitizeText ? window.sanitizeText(document.getElementById('experience').value, 50) : document.getElementById('experience').value;
+      const description= window.sanitizeText ? window.sanitizeText(document.getElementById('description').value, 500) : document.getElementById('description').value.trim();
+      const adresse    = window.sanitizeText ? window.sanitizeText(document.getElementById('adresse').value, 200) : document.getElementById('adresse').value.trim();
+      const latitude   = Number(document.getElementById('latitude').value || 0);
+      const longitude  = Number(document.getElementById('longitude').value || 0);
+      const disponibilite = document.getElementById('disponibilite').value === 'non' ? false : true;
+
+      // Services cochés
+      const services = [...document.querySelectorAll('.service-check:checked')].map(c => window.sanitizeText ? window.sanitizeText(c.value, 80) : c.value).filter(Boolean);
+
+      // Validation simple
+      if (!nom || !metier || !ville || !quartier || !adresse || !telephone) {
+        alerteErreur.textContent = '⚠️ Veuillez remplir tous les champs obligatoires (*) et préciser une localisation.';
+        alerteErreur.style.display = 'block';
+        return;
+      }
+
+      if (metier && !['Plombier', 'Électricien', 'Coiffeur', 'Maçon', 'Mécanicien', 'Menuisier', 'Couturier', 'Peintre', 'Autre'].includes(metier)) {
+        alerteErreur.textContent = '⚠️ Métier invalide.';
+        alerteErreur.style.display = 'block';
+        return;
+      }
+
+      if (ville && !['Cotonou', 'Abomey-Calavi', 'Porto-Novo'].includes(ville)) {
+        alerteErreur.textContent = '⚠️ Ville invalide.';
+        alerteErreur.style.display = 'block';
+        return;
+      }
+
+      if (telephone.length < 8 || telephone.length > 25) {
+        alerteErreur.textContent = '⚠️ Le numéro de téléphone est invalide.';
+        alerteErreur.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Enregistrement…';
+
+      const configOK = typeof window.getSupabaseConfigStatus === 'function'
+        ? window.getSupabaseConfigStatus()
+        : !!(
+            window.artisansSupabase &&
+            typeof window.artisansSupabase.from === 'function' &&
+            window.artisansSupabase !== window.__ARTISANS_FALLBACK__
+          );
+
+      const payload = window.buildSafeArtisanPayload ? window.buildSafeArtisanPayload({
+        nom, metier, ville, quartier, adresse, latitude, longitude, telephone, whatsapp, experience, description, services,
+        disponible: disponibilite,
+        note: 0,
+        avis: 0
+      }) : {
+        nom, metier, ville, quartier, adresse, latitude, longitude, telephone,
+        whatsapp: whatsapp || null,
+        experience: experience || null,
+        description: description || null,
+        services: services.length ? services : null,
+        disponible: disponibilite,
+        note: 0,
+        avis: 0
+      };
+
+      let tuplesDisponibles = [];
+      if (configOK) {
+        const { data } = await window.artisansSupabase.from('artisans').select('*');
+        tuplesDisponibles = Array.isArray(data) ? data : [];
+      } else {
+        tuplesDisponibles = JSON.parse(localStorage.getItem('artisans-benin-local-data') || '[]');
+      }
+
+      if (window.hasDuplicateArtisan) {
+        const filteredTuples = editId
+          ? tuplesDisponibles.filter(item => String(item.id) !== String(editId))
+          : tuplesDisponibles;
+
+        if (window.hasDuplicateArtisan(payload, filteredTuples)) {
+          alerteErreur.textContent = '⚠️ Un artisan identique existe déjà. Vérifiez le nom, le téléphone ou la ville avant de continuer.';
+          alerteErreur.style.display = 'block';
+          btn.disabled = false;
+          btn.textContent = editId ? '✏️ Enregistrer les modifications' : '✅ Inscrire cet artisan';
+          return;
+        }
+      }
+
+      if (!configOK) {
+        const localList = JSON.parse(localStorage.getItem('artisans-benin-local-data') || '[]');
+        const nextList = dedupeArtisans(Array.isArray(localList) ? [...localList] : []);
+
+        if (editId) {
+          const index = nextList.findIndex(item => String(item.id) === String(editId));
+          if (index >= 0) {
+            nextList[index] = { ...nextList[index], ...payload, id: Number(editId) };
+          }
+        } else {
+          nextList.push({ id: Date.now(), ...payload });
+        }
+
+        localStorage.setItem('artisans-benin-local-data', JSON.stringify(nextList));
+        window.artisans = nextList;
+
+        alerteSucces.style.display = 'block';
+        btn.textContent = editId ? '✅ Modifications enregistrées !' : '✅ Inscrit avec succès !';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.textContent = editId ? '✏️ Enregistrer les modifications' : '✅ Inscrire cet artisan';
+          if (editId) {
+            window.location.href = `detail.html?id=${editId}`;
+          } else {
+            window.location.href = 'artisans.html?inserted=1';
+          }
+        }, 1000);
+        return;
+      }
+
+      let result;
+      if (editId) {
+        result = await window.artisansSupabase.from('artisans').update(payload).eq('id', editId);
+      } else {
+        result = await window.artisansSupabase.from('artisans').insert([payload]);
+      }
+
+      const { error } = result || {};
+
+      if (error) {
+        alerteErreur.textContent = `❌ Erreur : ${error.message}`;
+        alerteErreur.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = editId ? '✏️ Enregistrer les modifications' : '✅ Inscrire cet artisan';
+      } else {
+        alerteSucces.style.display = 'block';
+        btn.textContent = editId ? '✅ Modifications enregistrées !' : '✅ Inscrit avec succès !';
+        localStorage.setItem('artisans-benin-last-inserted', String(Date.now()));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.textContent = editId ? '✏️ Enregistrer les modifications' : '✅ Inscrire cet artisan';
+          if (editId) {
+            window.location.href = `detail.html?id=${editId}`;
+          } else {
+            window.location.href = 'artisans.html?inserted=1';
+          }
+        }, 1000);
+      }
+    }
+  </script>
+</body>
+</html>

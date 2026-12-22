@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Trouvez un artisan fiable près de chez vous à Cotonou, Abomey-Calavi et Porto-Novo.">
+  <meta name="theme-color" content="#12355b">
+  <title>ArtisansBenin — Les bonnes mains sont à côté</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --ink: #12355b;
+      --cream: #fff6dd;
+      --yellow: #f6b81a;
+      --red: #c8321e;
+      --orange: #d9531e;
+      --green: #168f6b;
+      --pink: #e83e76;
+      --purple: #7045bd;
+      --blue: #287ba6;
+      --display: "Alfa Slab One", Georgia, serif;
+      --body: "Space Grotesk", Arial, sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      color: var(--cream);
+      background-color: var(--ink);
+      background-image:
+        radial-gradient(circle at 18% 22%, rgba(255,255,255,.085) 1px, transparent 1.8px),
+        radial-gradient(circle at 76% 65%, rgba(255,255,255,.07) 1px, transparent 2px),
+        radial-gradient(circle at 45% 88%, rgba(255,255,255,.06) 1px, transparent 1.6px);
+      background-size: 23px 27px, 37px 31px, 19px 21px;
+      font: 16px/1.55 var(--body);
+      min-width: 320px;
+    }
+    body, button, input { font-family: var(--body); }
+    a { color: inherit; }
+    button { font: inherit; }
+    :focus-visible { outline: 3px solid var(--yellow); outline-offset: 4px; }
+
+    .navbar {
+      position: relative;
+      z-index: 20;
+      padding: 0 24px;
+      background: rgba(18,53,91,.96);
+      border-bottom: 3px dashed rgba(255,246,221,.34);
+    }
+    .navbar-inner {
+      max-width: 1440px;
+      height: 72px;
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--yellow);
+      font: 25px/1 var(--display);
+      white-space: nowrap;
+    }
+    .logo-icon { display: none; }
+    .nav-links { display: flex; align-items: center; gap: 8px; }
+    .navbar .nav-link {
+      border-radius: 6px;
+      padding: 9px 13px;
+      color: var(--cream);
+      font-weight: 700;
+      transition: background-color .15s, color .15s, transform .15s;
+    }
+    .navbar .nav-link:hover,
+    .navbar .nav-link.actif {
+      color: var(--yellow);
+      background: rgba(255,246,221,.1);
+    }
+    .navbar .nav-link[href="inscription.html"] {
+      color: var(--cream) !important;
+      background: var(--orange) !important;
+      border: 2px solid #f47b3d;
+      box-shadow: 4px 4px 0 #092441;
+    }
+    .navbar .nav-link[href="inscription.html"]:hover { transform: translate(-2px,-2px); }
+    .navbar .admin-link { border: 1px solid rgba(255,246,221,.25); }
+
+    .hero {
+      padding: 30px 24px 44px;
+      background: transparent;
+      border: 0;
+    }
+    .hero-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(390px, .86fr) minmax(0, 1.14fr);
+      align-items: center;
+      gap: clamp(32px, 4vw, 64px);
+    }
+    .hero-copy { min-width: 0; }
+    .eyebrow {
+      display: inline-block;
+      margin-bottom: 16px;
+      padding: 5px 11px;
+      border: 1px solid rgba(255,246,221,.35);
+      border-radius: 3px;
+      background: rgba(255,246,221,.07);
+      color: var(--cream);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .hero-copy h1 {
+      max-width: 640px;
+      margin: 0 0 26px;
+      color: var(--cream);
+      font: clamp(42px, 4.4vw, 60px)/1.08 var(--display);
+      letter-spacing: -.025em;
+    }
+    .hero-copy h1 span { color: var(--yellow); }
+    .hero-copy > p { display: none; }
+    .hero-search {
+      display: flex;
+      max-width: 620px;
+      gap: 0;
+      margin: 0 0 16px;
+      padding: 5px;
+      border: 3px solid var(--yellow);
+      border-radius: 10px;
+      background: var(--cream);
+      box-shadow: 5px 5px 0 #092441;
+    }
+    .hero-search input {
+      min-width: 0;
+      flex: 1;
+      height: 48px;
+      padding: 0 15px;
+      border: 0;
+      border-radius: 4px;
+      outline: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 16px;
+    }
+    .hero-search input::placeholder { color: #64727b; opacity: 1; }
+    .hero-search input:focus-visible { outline: 3px solid var(--blue); outline-offset: -2px; }
+    .btn-chercher {
+      min-height: 48px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 5px;
+      background: var(--red);
+      color: white;
+      font-weight: 700;
+      box-shadow: none;
+      white-space: nowrap;
+      transition: background-color .15s, transform .15s;
+    }
+    .btn-chercher:hover { background: #a92314; transform: translateY(-1px); }
+    .btn-local-home { display: none; }
+    .nearby-button {
+      width: 100%;
+      min-height: 46px;
+      margin: 0 0 22px;
+      border: 2px dashed var(--yellow);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--yellow);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nearby-button:hover { background: rgba(246,184,26,.1); }
+    #location-status {
+      min-height: 1.3em;
+      margin: -15px 0 14px;
+      color: var(--cream);
+      font-size: 13px;
+    }
+    .hero-stats, .hero-trustline { display: none; }
+
+    .services-title {
+      margin: 0 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: rgba(255,246,221,.82);
+    }
+    .grille-services {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      max-width: 620px;
+    }
+    .carte-service {
+      --sign-color: var(--cream);
+      --sign-ink: var(--ink);
+      position: relative;
+      min-height: 100px;
+      padding: 12px 7px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      border: 3px solid var(--yellow);
+      border-radius: 7px;
+      background: var(--sign-color);
+      color: var(--sign-ink);
+      box-shadow: 5px 5px 0 #092441;
+      cursor: pointer;
+      text-align: center;
+      transform: rotate(var(--sign-tilt, -1deg));
+      transition: transform .16s, box-shadow .16s, outline-color .16s;
+    }
+    .carte-service::after {
+      position: absolute;
+      inset: 3px;
+      border: 1px solid currentColor;
+      border-radius: 3px;
+      content: "";
+      pointer-events: none;
+      opacity: .8;
+    }
+    .carte-service:nth-child(4n+2) { --sign-tilt: 1.3deg; }
+    .carte-service:nth-child(4n+3) { --sign-tilt: -.5deg; }
+    .carte-service:nth-child(4n) { --sign-tilt: 1deg; }
+    .carte-service:nth-child(1) { --sign-color: #fff0cf; --sign-ink: var(--red); }
+    .carte-service:nth-child(2) { --sign-color: var(--pink); --sign-ink: white; border-color: #f6c2d4; }
+    .carte-service:nth-child(3) { --sign-color: var(--yellow); --sign-ink: var(--ink); }
+    .carte-service:nth-child(4) { --sign-color: var(--green); --sign-ink: white; border-color: #a7e1ca; }
+    .carte-service:nth-child(5) { --sign-color: var(--orange); --sign-ink: white; border-color: #ffd1a5; }
+    .carte-service:nth-child(6) { --sign-color: #dcecf4; --sign-ink: #14658e; border-color: #b6d7e9; }
+    .carte-service:nth-child(7) { --sign-color: #73482e; --sign-ink: var(--cream); border-color: #ead4a2; }
+    .carte-service:nth-child(8) { --sign-color: var(--purple); --sign-ink: white; border-color: #d3b9ff; }
+    .carte-service:hover, .carte-service:focus-visible {
+      z-index: 1;
+      transform: rotate(0) translateY(-3px);
+      box-shadow: 7px 8px 0 #092441;
+    }
+    .carte-service[aria-pressed="true"] {
+      outline: 3px solid var(--yellow);
+      outline-offset: 3px;
+      transform: rotate(0) translateY(-2px);
+    }
+    .service-icone { font-size: 27px; line-height: 1.2; }
+    .carte-service .service-nom {
+      color: inherit;
+      font: clamp(11px,1vw,14px)/1.2 var(--display);
+    }
+    .service-nb { display: none; }
+
+    .hero-visual {
+      min-width: 0;
+      display: block;
+      padding: 8px;
+      border: 8px solid var(--yellow);
+      border-radius: 14px;
+      background: var(--cream);
+      box-shadow: 10px 11px 0 #092441;
+      transform: rotate(.15deg);
+    }
+    .map-heading {
+      position: absolute;
+      z-index: 400;
+      top: 13px;
+      left: 16px;
+      padding: 6px 10px;
+      border: 2px solid var(--ink);
+      background: var(--cream);
+      color: var(--ink);
+      font: 15px var(--display);
+      box-shadow: 3px 3px 0 rgba(18,53,91,.35);
+      pointer-events: none;
+    }
+    .map-frame { position: relative; width: 100%; }
+    #map-artisans {
+      height: clamp(450px, 48vw, 610px);
+      min-height: 380px;
+      border-radius: 5px;
+      background: #efe4c2;
+      color: var(--ink);
+      z-index: 1;
+    }
+    .leaflet-container { font-family: var(--body); }
+    .leaflet-control-attribution {
+      padding: 2px 5px !important;
+      color: #12355b !important;
+      background: rgba(255,246,221,.9) !important;
+      font-size: 10px !important;
+    }
+    .leaflet-control-attribution a { color: #12355b !important; }
+    .leaflet-control-zoom a {
+      color: var(--ink) !important;
+      background: var(--cream) !important;
+    }
+    .artisan-marker {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 3px solid var(--cream);
+      border-radius: 50% 50% 50% 8px;
+      background: var(--pin-color);
+      box-shadow: 3px 4px 0 rgba(18,53,91,.45);
+      font-size: 20px;
+      transform: rotate(-45deg);
+    }
+    .artisan-marker > span { transform: rotate(45deg); }
+    .user-marker {
+      width: 18px;
+      height: 18px;
+      border: 3px solid white;
+      border-radius: 50%;
+      background: #125da5;
+      box-shadow: 0 0 0 5px rgba(18,93,165,.25);
+    }
+    .artisan-popup { min-width: 210px; color: var(--ink); }
+    .artisan-popup h3 {
+      margin: 0 0 4px;
+      color: var(--red);
+      font: 18px/1.2 var(--display);
+    }
+    .artisan-popup p { margin: 3px 0; font-size: 13px; }
+    .artisan-popup .popup-availability { font-weight: 700; }
+    .artisan-popup .popup-available { color: #08724f; }
+    .artisan-popup .popup-busy { color: #a92314; }
+    .popup-actions { display: grid; gap: 6px; margin-top: 10px; }
+    .popup-actions a {
+      display: block;
+      padding: 7px 9px;
+      border: 2px solid var(--ink);
+      border-radius: 4px;
+      background: var(--green);
+      color: white !important;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      text-decoration: none !important;
+    }
+    .popup-actions a:last-child { background: var(--cream); color: var(--ink) !important; }
+    .map-fallback {
+      position: absolute;
+      inset: 10px;
+      z-index: 500;
+      display: grid;
+      place-content: center;
+      padding: 24px;
+      border: 2px solid var(--red);
+      background: var(--cream);
+      color: var(--ink);
+      text-align: center;
+    }
+    .map-fallback[hidden] { display: none; }
+    .map-caption {
+      margin: 10px 4px 2px;
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .trust-strip {
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap: 12px;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 24px 24px;
+    }
+    .trust-item {
+      padding: 13px;
+      border: 1px solid rgba(255,246,221,.25);
+      background: rgba(255,246,221,.06);
+      color: var(--cream);
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .section {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 56px 24px 0;
+    }
+    .section-head { margin-bottom: 24px; }
+    .section-titre {
+      color: var(--yellow);
+      font: clamp(24px,3vw,34px)/1.2 var(--display);
+    }
+    .section-sous-titre { margin-top: 8px; color: rgba(255,246,221,.8); }
+    .features-block, .steps-block, .city-block, .testimonial-block { padding-top: 56px; }
+    .feature-grid, .steps-grid, .testimonial-grid, .city-grid {
+      display: grid;
+      grid-template-columns: repeat(3,minmax(0,1fr));
+      gap: 16px;
+    }
+    .feature-card, .step-card, .testimonial-card, .city-card {
+      padding: 22px;
+      border: 2px solid var(--cream);
+      border-radius: 4px;
+      background: var(--cream);
+      color: var(--ink);
+      box-shadow: 5px 5px 0 #092441;
+    }
+    .feature-ico { font-size: 30px; }
+    .feature-card h3, .step-card h3, .city-card h3 {
+      margin: 8px 0;
+      font: 18px/1.3 var(--display);
+    }
+    .feature-card p, .step-card p, .city-card p, .testimonial-card p { color: #314b61; }
+    .city-card { background: var(--yellow); }
+    .city-abomey { background: #e8a27a; }
+    .city-porto { background: #87c6b0; }
+    .city-tag {
+      display: inline-block;
+      padding: 3px 8px;
+      border: 1px solid var(--ink);
+      font-weight: 700;
+    }
+    .step-number { color: var(--red); font: 26px var(--display); }
+    .testimonial-card .stars { color: #a65d00; font-size: 18px; }
+    .testimonial-author { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+    .author-avatar {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--cream);
+      font-weight: 700;
+    }
+    .testimonial-author strong, .testimonial-author small { display: block; }
+    .btn-secondary {
+      display: inline-block;
+      padding: 10px 15px;
+      border: 2px solid var(--yellow);
+      border-radius: 4px;
+      background: var(--cream);
+      color: var(--ink);
+      font-weight: 700;
+      box-shadow: 4px 4px 0 #092441;
+    }
+    .grille-artisans {
+      max-width: none;
+      padding: 0 !important;
+      grid-template-columns: repeat(auto-fit,minmax(260px,1fr));
+    }
+    .carte-artisan {
+      border: 2px solid var(--yellow);
+      border-radius: 4px;
+      background: var(--cream);
+      color: var(--ink);
+      box-shadow: 4px 4px 0 #092441;
+    }
+    .carte-artisan:hover { border-color: var(--orange); box-shadow: 6px 7px 0 #092441; }
+    .carte-nom, .note-val { color: var(--ink); }
+    .carte-lieu, .note-avis { color: #4a6072; }
+    .badge-dispo { border-radius: 3px; }
+    .cta-banner {
+      margin-top: 58px;
+      padding: 32px 24px;
+      background: var(--orange);
+      color: white;
+      border-block: 4px solid var(--yellow);
+    }
+    .cta-wrap {
+      max-width: 1392px;
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .cta-wrap h2 { font: 25px var(--display); }
+    .cta-wrap p { margin-top: 5px; }
+    .cta-button {
+      display: inline-block;
+      padding: 12px 16px;
+      border: 2px solid var(--ink);
+      background: var(--cream);
+      color: var(--ink);
+      font-weight: 700;
+      box-shadow: 4px 4px 0 var(--ink);
+      white-space: nowrap;
+    }
+    .footer {
+      padding: 25px 20px 85px;
+      background: var(--ink);
+      color: rgba(255,246,221,.8);
+      text-align: center;
+    }
+    .footer strong { color: var(--yellow); font: 18px var(--display); }
+
+    .chatbot-widget { font-family: var(--body); }
+    .chatbot-toggle {
+      border: 3px solid var(--cream);
+      border-radius: 6px;
+      background: var(--red);
+      box-shadow: 5px 5px 0 #092441;
+    }
+    .chatbot-toggle:hover { transform: translate(-2px,-2px); }
+    .chatbot-panel {
+      border: 3px solid var(--yellow);
+      border-radius: 5px;
+      box-shadow: 6px 6px 0 #092441;
+    }
+    .chatbot-header { background: var(--ink); }
+    .chatbot-form button { border-radius: 4px; background: var(--green); }
+    .chatbot-form input { border-radius: 4px; }
+
+    @media (max-width: 900px) {
+      .hero-shell { grid-template-columns: minmax(330px,.9fr) minmax(0,1.1fr); gap: 28px; }
+      .hero-copy h1 { font-size: clamp(36px,5vw,52px); }
+      .carte-service { min-height: 91px; }
+      #map-artisans { height: 520px; }
+    }
+    @media (max-width: 700px) {
+      .navbar { padding: 0 14px; }
+      .navbar-inner { height: auto; min-height: 66px; align-items: flex-start; flex-direction: column; justify-content: center; gap: 6px; padding: 10px 0; }
+      .logo { font-size: 21px; }
+      .nav-links { width: 100%; gap: 2px; flex-wrap: wrap; }
+      .navbar .nav-link { padding: 6px 9px; font-size: 12px; }
+      .hero { padding: 24px 16px 34px; }
+      .hero-shell { display: flex; flex-direction: column; align-items: stretch; gap: 23px; }
+      .hero-copy h1 { max-width: 520px; margin-bottom: 19px; font-size: clamp(38px,10vw,54px); }
+      .hero-search { margin-bottom: 12px; }
+      .nearby-button { margin-bottom: 19px; }
+      #location-status { margin-top: -13px; }
+      .grille-services { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; }
+      .carte-service { min-height: 91px; }
+      .hero-visual { order: 2; border-width: 6px; padding: 5px; }
+      #map-artisans { height: min(112vw,540px); min-height: 360px; }
+      .trust-strip { grid-template-columns: repeat(2,1fr); padding: 0 16px 14px; }
+      .section { padding: 42px 16px 0; }
+      .features-block, .steps-block, .city-block, .testimonial-block { padding-top: 42px; }
+      .feature-grid, .steps-grid, .testimonial-grid, .city-grid { grid-template-columns: 1fr; }
+      .cta-wrap { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 420px) {
+      .hero-search { flex-wrap: wrap; }
+      .hero-search input { flex-basis: 100%; }
+      .btn-chercher { flex: 1; padding-inline: 8px; }
+      .nav-links { justify-content: space-between; }
+      .navbar .nav-link { padding-inline: 6px; font-size: 11px; }
+      #map-artisans { min-height: 340px; }
+      .chatbot-panel { right: -7px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar" aria-label="Navigation principale">
+    <div class="navbar-inner">
+      <a href="index.html" class="logo"><span class="logo-icon" aria-hidden="true">🔧</span>ArtisansBenin</a>
+      <div class="nav-links">
+        <a href="index.html" class="nav-link actif" aria-current="page">Accueil</a>
+        <a href="artisans.html" class="nav-link">Artisans</a>
+        <a href="admin.html" class="nav-link admin-link">Admin</a>
+        <a href="inscription.html" class="nav-link">+ Inscrire un artisan</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero" aria-labelledby="titre-accueil">
+      <div class="hero-shell">
+        <div class="hero-copy">
+          <span class="eyebrow">Plateforme de confiance · Bénin</span>
+          <h1 id="titre-accueil">Les bonnes mains sont <span>à côté.</span></h1>
+          <p>Des professionnels qualifiés près de chez vous à Cotonou, Abomey-Calavi et Porto-Novo.</p>
+          <form class="hero-search" role="search" onsubmit="event.preventDefault(); lancerRecherche()">
+            <input type="search" id="recherche-hero" aria-label="Métier, nom ou quartier" placeholder="Métier, nom ou quartier…">
+            <button type="submit" class="btn-chercher">Chercher</button>
+          </form>
+          <button type="button" class="nearby-button" onclick="activerLocalisationDepuisAccueil()">📍 Voir les artisans près de moi</button>
+          <p id="location-status" role="status" aria-live="polite"></p>
+
+          <p class="services-title">Choisissez une enseigne pour filtrer la carte</p>
+          <div class="grille-services" id="grille-services" aria-label="Filtrer la carte par métier">
+            <div style="color:var(--cream)">Chargement…</div>
+          </div>
+          <div class="hero-stats" aria-hidden="true">
+            <span id="nb-artisans">…</span><span id="nb-metiers">…</span>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-label="Carte des artisans du sud du Bénin">
+          <div class="map-frame">
+            <div class="map-heading" aria-hidden="true">Cotonou · Calavi · Porto-Novo</div>
+            <div id="map-artisans" role="application" aria-label="Carte interactive des artisans. Utilisez les flèches du clavier pour la déplacer." tabindex="0"></div>
+            <div id="map-fallback" class="map-fallback" role="status" hidden>
+              La carte ne peut pas être chargée pour le moment. Utilisez la recherche ou la liste des artisans ci-dessous.
+            </div>
+          </div>
+          <p class="map-caption">Choisissez une enseigne : la carte affiche les artisans disponibles dans les trois villes.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="trust-strip" aria-label="Nos engagements">
+      <div class="trust-item"><span aria-hidden="true">✅</span> Profils vérifiés</div>
+      <div class="trust-item"><span aria-hidden="true">⚡</span> Services rapides</div>
+      <div class="trust-item"><span aria-hidden="true">💬</span> Contact direct</div>
+      <div class="trust-item"><span aria-hidden="true">📍</span> Disponibles localement</div>
+    </div>
+
+    <section class="section features-block">
+      <div class="section-head">
+        <h2 class="section-titre">Pourquoi choisir ArtisansBenin ?</h2>
+        <p class="section-sous-titre">Une expérience simple, rapide et fiable pour trouver le bon professionnel.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card"><div class="feature-ico" aria-hidden="true">🔎</div><h3>Recherche ciblée</h3><p>Trouvez immédiatement un artisan par métier, ville ou quartier pour gagner du temps.</p></article>
+        <article class="feature-card"><div class="feature-ico" aria-hidden="true">🛠️</div><h3>Professionnels sérieux</h3><p>Des profils de qualité, faciles à consulter et à contacter directement.</p></article>
+        <article class="feature-card"><div class="feature-ico" aria-hidden="true">💬</div><h3>Contact instantané</h3><p>Appelez ou envoyez un message WhatsApp pour obtenir un devis.</p></article>
+      </div>
+    </section>
+
+    <section class="section city-block">
+      <div class="section-head">
+        <h2 class="section-titre">Des artisans près de chez vous</h2>
+        <p class="section-sous-titre">Une présence locale à Cotonou, Abomey-Calavi et Porto-Novo.</p>
+      </div>
+      <div class="city-grid">
+        <article class="city-card city-cotonou"><span class="city-tag">Cotonou</span><h3>Des mains expertes en ville</h3><p>Plombiers, électriciens, maçons et de nombreux autres métiers.</p></article>
+        <article class="city-card city-abomey"><span class="city-tag">Abomey-Calavi</span><h3>Un savoir-faire à proximité</h3><p>Des artisans pour vos projets de maison, de réparation et de beauté.</p></article>
+        <article class="city-card city-porto"><span class="city-tag">Porto-Novo</span><h3>Les bons contacts du quartier</h3><p>Une sélection de professionnels locaux pour vos besoins quotidiens.</p></article>
+      </div>
+    </section>
+
+    <section class="section steps-block">
+      <div class="section-head">
+        <h2 class="section-titre">Comment ça marche</h2>
+        <p class="section-sous-titre">Trois étapes simples pour trouver les bonnes mains.</p>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card"><span class="step-number">01</span><h3>Recherchez</h3><p>Choisissez une enseigne ou tapez un mot-clé pour filtrer les artisans.</p></article>
+        <article class="step-card"><span class="step-number">02</span><h3>Comparez</h3><p>Consultez les profils, la disponibilité, les services et les notes.</p></article>
+        <article class="step-card"><span class="step-number">03</span><h3>Contactez</h3><p>Appelez ou écrivez directement pour obtenir un devis.</p></article>
+      </div>
+    </section>
+
+    <section class="section testimonial-block">
+      <div class="section-head">
+        <h2 class="section-titre">Ce que disent nos clients</h2>
+        <p class="section-sous-titre">La confiance de ceux qui ont déjà trouvé leur artisan.</p>
+      </div>
+      <div class="testimonial-grid">
+        <article class="testimonial-card"><div class="stars" aria-label="5 étoiles">★★★★★</div><p>“J’ai trouvé un plombier sérieux en moins de 20 minutes. Très réactif et professionnel.”</p><div class="testimonial-author"><span class="author-avatar">AM</span><div><strong>Alex M.</strong><small>Cotonou</small></div></div></article>
+        <article class="testimonial-card"><div class="stars" aria-label="5 étoiles">★★★★★</div><p>“Interface simple, très claire. J’ai pu contacter une coiffeuse à proximité sans perdre de temps.”</p><div class="testimonial-author"><span class="author-avatar">RS</span><div><strong>Ruth S.</strong><small>Abomey-Calavi</small></div></div></article>
+        <article class="testimonial-card"><div class="stars" aria-label="5 étoiles">★★★★★</div><p>“Le meilleur point, c’est la rapidité de contact. J’ai obtenu un devis le jour même.”</p><div class="testimonial-author"><span class="author-avatar">KT</span><div><strong>Kossi T.</strong><small>Porto-Novo</small></div></div></article>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="artisans-disponibles">
+      <div class="section-head">
+        <h2 class="section-titre" id="artisans-disponibles">Artisans disponibles</h2>
+        <p class="section-sous-titre">Les artisans prêts à intervenir maintenant.</p>
+      </div>
+      <div class="grille-artisans" id="artisans-accueil">
+        <div style="color:var(--cream)">Chargement…</div>
+      </div>
+      <div style="text-align:center;margin-top:24px">
+        <a href="artisans.html" class="btn-secondary">Voir tous les artisans →</a>
+      </div>
+    </section>
+
+    <section class="cta-banner">
+      <div class="cta-wrap">
+        <div><h2>Vous êtes artisan ?</h2><p>Inscrivez-vous gratuitement et faites connaître votre savoir-faire.</p></div>
+        <a href="inscription.html" class="cta-button">S'inscrire gratuitement →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <strong>ArtisansBenin</strong> — La plateforme des artisans du Bénin<br>
+    Cotonou · Abomey-Calavi · Porto-Novo
+  </footer>
+
+  <div class="chatbot-widget" id="chatbot-widget">
+    <div id="chatbot-panel" class="chatbot-panel hidden">
+      <div class="chatbot-header">
+        <div><strong>ArtisansBenin AI</strong><small>Assistant en ligne</small></div>
+        <button type="button" id="chatbot-close" class="chatbot-close" aria-label="Fermer le chat">✕</button>
+      </div>
+      <div id="chatbot-messages" class="chatbot-messages" aria-live="polite"></div>
+      <form id="chatbot-form" class="chatbot-form">
+        <input id="chatbot-input" type="text" placeholder="Posez votre question..." maxlength="500" autocomplete="off" aria-label="Votre question">
+        <button type="submit">Envoyer</button>
+      </form>
+    </div>
+    <button type="button" id="chatbot-toggle" class="chatbot-toggle" aria-label="Ouvrir le chat">💬</button>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/data.js"></script>
+  <script src="js/config.local.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    const metiersAccueil = [
+      { nom: 'Plombier', icone: '🔧', couleur: '#d9531e' },
+      { nom: 'Coiffeur', icone: '✂️', couleur: '#e83e76' },
+      { nom: 'Électricien', icone: '⚡', couleur: '#f6b81a' },
+      { nom: 'Couturier', icone: '🧵', couleur: '#168f6b' },
+      { nom: 'Menuisier', icone: '🪵', couleur: '#d9531e' },
+      { nom: 'Mécanicien', icone: '🔩', couleur: '#287ba6' },
+      { nom: 'Maçon', icone: '🏗️', couleur: '#73482e' },
+      { nom: 'Peintre', icone: '🎨', couleur: '#7045bd' },
+    ];
+    let accueilCarte;
+    let marqueursArtisans;
+    let marqueurUtilisateur;
+    let metierActif = null;
+
+    function initialiserCarte() {
+      const mapElement = document.getElementById('map-artisans');
+      if (!window.L || !mapElement) {
+        document.getElementById('map-fallback').hidden = false;
+        return;
+      }
+
+      accueilCarte = L.map(mapElement, { scrollWheelZoom: false, keyboard: true }).setView([6.405, 2.45], 10);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(accueilCarte);
+      marqueursArtisans = L.featureGroup().addTo(accueilCarte);
+      setTimeout(() => accueilCarte.invalidateSize(), 0);
+    }
+
+    function renderEnseignes(data) {
+      const zone = document.getElementById('grille-services');
+      zone.innerHTML = metiersAccueil.map(({ nom, icone }) => {
+        const total = data.filter(artisan => artisan.metier === nom).length;
+        const active = metierActif === nom;
+        return `<button type="button" class="carte-service" data-metier="${escapeHtml(nom)}" aria-pressed="${active}" aria-label="${escapeHtml(nom)} : ${total} artisan${total === 1 ? '' : 's'}${active ? ', filtre actif' : ''}">
+          <span class="service-icone" aria-hidden="true">${icone}</span>
+          <span class="service-nom">${escapeHtml(nom)}</span>
+          <span class="service-nb">${total}</span>
+        </button>`;
+      }).join('');
+
+      zone.querySelectorAll('.carte-service').forEach(button => {
+        button.addEventListener('click', () => {
+          const selection = button.dataset.metier;
+          metierActif = metierActif === selection ? null : selection;
+          renderEnseignes(data);
+          renderMarqueurs(data, true);
+        });
+      });
+    }
+
+    function popupArtisan(artisan) {
+      const nom = escapeHtml(artisan.nom);
+      const metier = escapeHtml(artisan.metier);
+      const quartier = escapeHtml(artisan.quartier || 'Quartier non précisé');
+      const ville = escapeHtml(artisan.ville || '');
+      const note = Number.isFinite(Number(artisan.note)) ? Number(artisan.note).toFixed(1) : 'Nouveau';
+      const disponibilite = artisan.disponible ? 'Disponible' : 'Occupé';
+      const dispoClasse = artisan.disponible ? 'popup-available' : 'popup-busy';
+      const telephone = String(artisan.whatsapp || artisan.telephone || '').replace(/\D/g, '');
+      const whatsAppLien = telephone
+        ? `<a href="https://wa.me/${telephone}?text=${encodeURIComponent(`Bonjour ${String(artisan.nom || '')}, je vous contacte depuis ArtisansBenin.`)}" target="_blank" rel="noopener noreferrer">Écrire sur WhatsApp</a>`
+        : '';
+      const detailLien = `detail.html?id=${encodeURIComponent(String(artisan.id ?? ''))}`;
+
+      return `<div class="artisan-popup">
+        <h3>${nom}</h3>
+        <p>${metier} · ${quartier}${ville ? `, ${ville}` : ''}</p>
+        <p>★ ${escapeHtml(note)} · <span class="popup-availability ${dispoClasse}">${disponibilite}</span></p>
+        <div class="popup-actions">${whatsAppLien}<a href="${escapeHtml(detailLien)}">Voir le profil</a></div>
+      </div>`;
+    }
+
+    function renderMarqueurs(data, ajusterVue = false) {
+      if (!accueilCarte || !marqueursArtisans) return;
+      marqueursArtisans.clearLayers();
+      const visibles = (Array.isArray(data) ? data : []).filter(artisan =>
+        (!metierActif || artisan.metier === metierActif) &&
+        Number.isFinite(Number(artisan.latitude)) &&
+        Number.isFinite(Number(artisan.longitude))
+      );
+
+      visibles.forEach(artisan => {
+        const metadata = metiersAccueil.find(item => item.nom === artisan.metier);
+        const icone = metadata?.icone || '🛠️';
+        const couleur = metadata?.couleur || '#12355b';
+        const markerIcon = L.divIcon({
+          className: '',
+          html: `<span class="artisan-marker" style="--pin-color:${couleur}" aria-hidden="true"><span>${icone}</span></span>`,
+          iconSize: [42, 42],
+          iconAnchor: [21, 38],
+          popupAnchor: [0, -36],
+        });
+        L.marker([Number(artisan.latitude), Number(artisan.longitude)], { icon: markerIcon })
+          .bindPopup(popupArtisan(artisan), { maxWidth: 280 })
+          .addTo(marqueursArtisans);
+      });
+
+      if (ajusterVue && visibles.length) {
+        const bounds = marqueursArtisans.getBounds();
+        accueilCarte.fitBounds(bounds, { padding: [35, 35], maxZoom: 12 });
+      } else if (ajusterVue && !visibles.length) {
+        accueilCarte.setView([6.405, 2.45], 10);
+      }
+    }
+
+    function coordonneesEnregistrees() {
+      if (window.currentUserCoords) return window.currentUserCoords;
+      try {
+        const lat = Number(sessionStorage.getItem('artisansbenin-user-lat'));
+        const lng = Number(sessionStorage.getItem('artisansbenin-user-lng'));
+        if (Number.isFinite(lat) && Number.isFinite(lng) && sessionStorage.getItem('artisansbenin-user-lat') !== null) {
+          return { lat, lng };
+        }
+      } catch (error) {
+        console.warn('Lecture de la position enregistrée impossible.', error);
+      }
+      return null;
+    }
+
+    function afficherPosition(lat, lng) {
+      if (!accueilCarte) return;
+      if (marqueurUtilisateur) marqueurUtilisateur.remove();
+      marqueurUtilisateur = L.marker([lat, lng], {
+        icon: L.divIcon({
+          className: '',
+          html: '<span class="user-marker" aria-label="Votre position"></span>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9],
+        }),
+      }).bindPopup('Vous êtes ici.').addTo(accueilCarte);
+      accueilCarte.setView([lat, lng], 13);
+    }
+
+    function renderAccueil(data) {
+      const liste = Array.isArray(data) ? data : [];
+      const metiersList = [...new Set(liste.map(artisan => artisan.metier))];
+      document.getElementById('nb-artisans').textContent = liste.length;
+      document.getElementById('nb-metiers').textContent = metiersList.length;
+      renderEnseignes(liste);
+      renderMarqueurs(liste, true);
+
+      const coords = coordonneesEnregistrees();
+      if (coords) afficherPosition(coords.lat, coords.lng);
+
+      let disponibles = getArtisansDisponibles(liste);
+      if (coords) {
+        disponibles = disponibles
+          .map(artisan => ({
+            ...artisan,
+            distanceKm: calculerDistanceKm(coords.lat, coords.lng, artisan.latitude, artisan.longitude),
+          }))
+          .filter(artisan => Number.isFinite(artisan.distanceKm))
+          .sort((a, b) => a.distanceKm - b.distanceKm)
+          .slice(0, 3);
+      }
+      document.getElementById('artisans-accueil').innerHTML = disponibles.length
+        ? disponibles.map(artisan => creerCarteArtisan(artisan)).join('')
+        : '<p class="message-vide" style="color:var(--cream)">Aucun artisan disponible pour le moment.</p>';
+    }
+
+    function activerLocalisationDepuisAccueil() {
+      const status = document.getElementById('location-status');
+      if (!navigator.geolocation) {
+        status.textContent = 'La géolocalisation n’est pas prise en charge par ce navigateur. La carte reste utilisable.';
+        return;
+      }
+      status.textContent = 'Recherche de votre position…';
+
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          window.currentUserCoords = { lat, lng };
+          try {
+            sessionStorage.setItem('artisansbenin-user-lat', String(lat));
+            sessionStorage.setItem('artisansbenin-user-lng', String(lng));
+          } catch (error) {
+            console.warn('Enregistrement de la position impossible.', error);
+          }
+          afficherPosition(lat, lng);
+          renderAccueil(window.artisans || getArtisanFallbackData());
+          status.textContent = 'Carte centrée sur votre position.';
+        },
+        () => {
+          status.textContent = 'Position non autorisée ou indisponible. La carte reste utilisable.';
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    async function chargerAccueil() {
+      const donneesLocales = getArtisanFallbackData();
+      if (!getSupabaseConfigStatus()) {
+        renderAccueil(donneesLocales);
+        return;
+      }
+
+      try {
+        const { data, error } = await window.artisansSupabase
+          .from('artisans')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error || !Array.isArray(data)) {
+          console.warn('Erreur Supabase, utilisation des données locales.', error);
+          renderAccueil(donneesLocales);
+          return;
+        }
+        window.artisans = data;
+        renderAccueil(data);
+      } catch (error) {
+        console.warn('Connexion Supabase impossible, utilisation des données locales.', error);
+        renderAccueil(donneesLocales);
+      }
+    }
+
+    function lancerRecherche() {
+      const query = document.getElementById('recherche-hero').value.trim();
+      window.location.href = query ? `artisans.html?q=${encodeURIComponent(query)}` : 'artisans.html';
+    }
+
+    initialiserCarte();
+    chargerAccueil();
+  </script>
+</body>
+</html>

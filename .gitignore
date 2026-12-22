@@ -1,0 +1,34 @@
+# Configuration locale et secrets
+.env
+.env.*
+!.env.example
+js/config.local.js
+
+# Fichiers générés par Supabase CLI
+supabase/.temp/
+supabase/.branches/
+
+# Clés et fichiers d'identifiants
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+
+# Données et bases locales
+*.sqlite
+*.sqlite3
+*.db
+/data/private/
+
+# Dépendances et sorties générées
+node_modules/
+dist/
+coverage/
+
+# Fichiers système et éditeurs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

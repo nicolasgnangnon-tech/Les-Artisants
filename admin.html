@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — ArtisansBenin</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <meta name="description" content="Tableau de bord administrateur de la plateforme ArtisansBenin.">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="index.html" class="logo">
+        <div class="logo-icon">🔧</div>
+        ArtisansBenin
+      </a>
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Accueil</a>
+        <a href="artisans.html" class="nav-link">Artisans</a>
+        <a href="inscription.html" class="nav-link" style="background:#E1F5EE;color:#0F6E56">+ Inscrire un artisan</a>
+        <a href="admin.html" class="nav-link admin-link actif">Admin</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="admin-shell">
+    <section class="admin-hero premium-panel">
+      <div>
+        <span class="eyebrow">Panneau d’administration</span>
+        <h1>Gérez votre réseau d’artisans</h1>
+        <p>Contrôlez les profils, les statuts de disponibilité et les actions sensibles depuis un tableau de bord premium.</p>
+      </div>
+      <div class="admin-cta-box">
+        <div class="status-pill">● En ligne</div>
+        <button class="btn-primary" onclick="deconnecterAdmin()">Déconnexion</button>
+      </div>
+    </section>
+
+    <div class="admin-card login-card" id="admin-login-box">
+      <h2>🔐 Accès administrateur</h2>
+      <p>Créez ou réutilisez un mot de passe local pour activer les fonctions de gestion.</p>
+
+      <div class="admin-form">
+        <input type="password" id="admin-password" placeholder="Code admin" />
+        <div class="admin-actions">
+          <button class="btn-primary" onclick="connecterAdmin()">Se connecter</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="admin-panel" class="hidden">
+      <div class="admin-summary-grid">
+        <div class="summary-card accent-green">
+          <span>Total artisans</span>
+          <strong id="stat-total">0</strong>
+        </div>
+        <div class="summary-card accent-blue">
+          <span>Disponibles</span>
+          <strong id="stat-disponibles">0</strong>
+        </div>
+        <div class="summary-card accent-gold">
+          <span>Occupés</span>
+          <strong id="stat-occupes">0</strong>
+        </div>
+        <div class="summary-card accent-purple">
+          <span>Villes couvertes</span>
+          <strong id="stat-villes">0</strong>
+        </div>
+      </div>
+
+      <div class="admin-card full-panel">
+        <div class="panel-header">
+          <div>
+            <div class="mini-label">Dashboard</div>
+            <h3>Gestion des artisans</h3>
+          </div>
+          <div class="admin-actions compact">
+            <button class="btn-primary" onclick="window.location.href='inscription.html'">+ Ajouter</button>
+            <button class="btn-secondary-light" onclick="refreshAdminList()">Actualiser</button>
+          </div>
+        </div>
+
+        <div class="admin-list" id="admin-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="footer">
+    <strong>ArtisansBenin</strong> — La plateforme des artisans du Bénin
+  </footer>
+
+  <div class="chatbot-widget" id="chatbot-widget">
+    <div id="chatbot-panel" class="chatbot-panel hidden">
+      <div class="chatbot-header">
+        <div>
+          <strong>ArtisansBenin AI</strong>
+          <small>Assistant en ligne</small>
+        </div>
+        <button type="button" id="chatbot-close" class="chatbot-close" aria-label="Fermer le chat">✕</button>
+      </div>
+      <div id="chatbot-messages" class="chatbot-messages"></div>
+      <form id="chatbot-form" class="chatbot-form">
+        <input id="chatbot-input" type="text" placeholder="Posez votre question..." maxlength="500" autocomplete="off" />
+        <button type="submit">Envoyer</button>
+      </form>
+    </div>
+    <button type="button" id="chatbot-toggle" class="chatbot-toggle" aria-label="Ouvrir le chat">💬</button>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/config.local.js"></script>
+  <script src="js/config.js"></script>
+  <script>
+    function connecterAdmin() {
+      const pwd = document.getElementById('admin-password').value.trim();
+      const secret = window.ADMIN_SESSION_TOKEN ? window.ADMIN_SESSION_TOKEN.replace(/^admin:/, '') : '';
+      const valid = pwd === secret && secret.length > 0;
+      if (!valid) {
+        alert('Code admin incorrect.');
+        return;
+      }
+      if (window.setAdminSession) {
+        window.setAdminSession(window.ADMIN_SESSION_TOKEN);
+      }
+      updateAdminUI();
+    }
+
+    function deconnecterAdmin() {
+      if (window.clearAdminSession) window.clearAdminSession();
+      updateAdminUI();
+      document.getElementById('admin-password').value = '';
+    }
+
+    async function refreshAdminList() {
+      const escapeAdmin = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
+      let list = window.getArtisanFallbackData ? window.getArtisanFallbackData() : [];
+
+      if (window.getSupabaseConfigStatus && window.getSupabaseConfigStatus()) {
+        const { data, error } = await window.artisansSupabase
+          .from('artisans')
+          .select('*')
+          .order('nom');
+
+        if (!error && Array.isArray(data)) {
+          list = data;
+        } else if (error) {
+          console.warn('Impossible de charger les artisans depuis Supabase.', error);
+        }
+      }
+
+      const sorted = [...list].sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
+      const container = document.getElementById('admin-list');
+
+      const total = sorted.length;
+      const disponibles = sorted.filter(item => item.disponible).length;
+      const occupes = total - disponibles;
+      const villes = new Set(sorted.map(item => item.ville).filter(Boolean)).size;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-disponibles').textContent = disponibles;
+      document.getElementById('stat-occupes').textContent = occupes;
+      document.getElementById('stat-villes').textContent = villes;
+
+      container.innerHTML = sorted.map(item => `
+        <article class="admin-item">
+          <div class="admin-item-top">
+            <div>
+              <strong>${escapeAdmin(item.nom || 'Artisan')}</strong>
+              <small>${escapeAdmin(item.metier || 'Métier')} • ${escapeAdmin(item.ville || 'Ville')}</small>
+            </div>
+            <span class="status-pill ${item.disponible ? 'success' : 'warning'}">${item.disponible ? 'Disponible' : 'Occupé'}</span>
+          </div>
+          <div class="admin-meta">
+            <span>📍 ${escapeAdmin(item.quartier || '—')}</span>
+            <span>📞 ${escapeAdmin(item.telephone || '—')}</span>
+          </div>
+          <div class="mini-actions">
+            <a class="btn-secondary-light" href="detail.html?id=${item.id}">Voir</a>
+            <a class="btn-primary" href="inscription.html?edit=${item.id}">Modifier</a>
+            <button class="btn-danger" onclick="if(window.requireAdminAction && window.requireAdminAction('Connexion admin requise pour supprimer un artisan.')) { supprimerArtisan(${item.id}, ${JSON.stringify(String(item.nom || ''))}); }">Supprimer</button>
+          </div>
+        </article>
+      `).join('') || '<div class="empty-state">Aucun artisan enregistré pour le moment.</div>';
+    }
+
+    function updateAdminUI() {
+      const isAdmin = !!(window.isAdminSession && window.isAdminSession());
+      document.getElementById('admin-login-box').classList.toggle('hidden', isAdmin);
+      document.getElementById('admin-panel').classList.toggle('hidden', !isAdmin);
+      if (isAdmin) refreshAdminList();
+    }
+
+    updateAdminUI();
+  </script>
+</body>
+</html>

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Recherchez et filtrez les artisans disponibles au Bénin par métier, ville, disponibilité ou proximité.">
+  <title>Artisans — ArtisansBenin</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/components.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <a href="index.html" class="logo">
+        <div class="logo-icon">🔧</div>
+        ArtisansBenin
+      </a>
+      <div class="nav-links">
+        <a href="index.html" class="nav-link">Accueil</a>
+        <a href="artisans.html" class="nav-link actif">Artisans</a>
+        <a href="inscription.html" class="nav-link" style="background:#E1F5EE;color:#0F6E56">+ Inscrire un artisan</a>
+        <a href="admin.html" class="nav-link admin-link">Admin</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-hero compact-hero">
+    <div class="page-hero-surface">
+      <div>
+        <span class="eyebrow">Artisans du Bénin</span>
+        <h1>Des professionnels près de chez vous</h1>
+      </div>
+      <div class="page-mini-stats">
+        <span>✅ Vérifiés</span>
+        <span>⚡ Rapides</span>
+        <span>📍 Locaux</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="barre-outils">
+    <div class="barre-outils-inner">
+      <input type="text" class="input-recherche" id="input-recherche"
+        placeholder="🔍  Rechercher un artisan, un métier..." oninput="afficherFiltres()">
+      <select class="select-filtre" id="filtre-ville" onchange="afficherFiltres()">
+        <option value="">Toutes les villes</option>
+        <option>Cotonou</option>
+        <option>Abomey-Calavi</option>
+        <option>Porto-Novo</option>
+      </select>
+      <select class="select-filtre" id="filtre-dispo" onchange="afficherFiltres()">
+        <option value="">Tous</option>
+        <option value="oui">Disponibles</option>
+        <option value="non">Occupés</option>
+      </select>
+      <select class="select-filtre" id="filtre-rayon" onchange="afficherFiltres()">
+        <option value="0">Tous rayons</option>
+        <option value="5">À 5 km</option>
+        <option value="10">À 10 km</option>
+        <option value="20">À 20 km</option>
+        <option value="50">À 50 km</option>
+      </select>
+      <button class="btn-localisation" id="btn-localisation" type="button" onclick="demanderLocalisation()">
+        📍 Artisans près de moi
+      </button>
+    </div>
+    <div style="max-width:960px;margin:0 auto;padding:8px 0 0">
+      <div class="chips-metiers" id="chips-metiers"></div>
+    </div>
+  </div>
+
+  <div id="message-insert" style="display:none;max-width:960px;margin:18px auto 0;padding:14px 18px;border-radius:12px;background:#E1F5EE;color:#0F6E56;border:1px solid #BFE6D2;font-weight:600;box-sizing:border-box;">✅ Artisan ajouté avec succès. Il est maintenant visible dans la liste.</div>
+  <div class="infos-resultats" id="infos-resultats"></div>
+  <div class="grille-artisans" id="grille-artisans">
+    <div style="color:var(--texte-sec);font-size:14px;padding:40px;text-align:center">Chargement des artisans…</div>
+  </div>
+
+  <footer class="footer">
+    <strong>ArtisansBenin</strong> — La plateforme des artisans du Bénin<br>
+    Cotonou · Abomey-Calavi · Porto-Novo
+  </footer>
+
+  <div class="chatbot-widget" id="chatbot-widget">
+    <div id="chatbot-panel" class="chatbot-panel hidden">
+      <div class="chatbot-header">
+        <div>
+          <strong>ArtisansBenin AI</strong>
+          <small>Assistant en ligne</small>
+        </div>
+        <button type="button" id="chatbot-close" class="chatbot-close" aria-label="Fermer le chat">✕</button>
+      </div>
+      <div id="chatbot-messages" class="chatbot-messages"></div>
+      <form id="chatbot-form" class="chatbot-form">
+        <input id="chatbot-input" type="text" placeholder="Posez votre question..." maxlength="500" autocomplete="off" />
+        <button type="submit">Envoyer</button>
+      </form>
+    </div>
+    <button type="button" id="chatbot-toggle" class="chatbot-toggle" aria-label="Ouvrir le chat">💬</button>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/config.local.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    let tousLesArtisans = [];
+    let metierActif = "";
+
+    function afficherMessageInsertionSiNecessaire() {
+      const params = new URLSearchParams(window.location.search);
+      const inserted = params.get('inserted');
+      const box = document.getElementById('message-insert');
+      if (box && inserted === '1') {
+        box.style.display = 'block';
+      }
+    }
+
+    async function chargerArtisans() {
+      const donneesLocales = dedupeArtisans(getArtisanFallbackData());
+
+      if (!getSupabaseConfigStatus()) {
+        tousLesArtisans = donneesLocales;
+        const metiersList = [...new Set(donneesLocales.map(a => a.metier))].sort();
+        document.getElementById('chips-metiers').innerHTML =
+          `<div class="chip actif" id="chip-tous" onclick="setMetier('')">Tous</div>` +
+          metiersList.map(m => `<div class="chip" id="chip-${m.replace(/\s/g,'_')}" onclick="setMetier('${m}')">${m}</div>`).join('');
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('q')) document.getElementById('input-recherche').value = params.get('q');
+        if (params.get('metier')) setMetier(params.get('metier'));
+        else afficherFiltres();
+        return;
+      }
+
+      const { data, error } = await window.artisansSupabase.from('artisans').select('*').order('nom');
+      if (error || !Array.isArray(data)) {
+        console.warn('Erreur Supabase, utilisation des données locales.', error);
+        tousLesArtisans = donneesLocales;
+      } else {
+        tousLesArtisans = dedupeArtisans(data);
+        window.artisans = tousLesArtisans;
+      }
+
+      // Construire les chips
+      const metiersList = [...new Set(tousLesArtisans.map(a => a.metier))].sort();
+      document.getElementById('chips-metiers').innerHTML =
+        `<div class="chip actif" id="chip-tous" onclick="setMetier('')">Tous</div>` +
+        metiersList.map(m => `<div class="chip" id="chip-${m.replace(/\s/g,'_')}" onclick="setMetier('${m}')">${m}</div>`).join('');
+
+      // Lire les params URL
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('q')) document.getElementById('input-recherche').value = params.get('q');
+      if (params.get('metier')) setMetier(params.get('metier'));
+      else afficherFiltres();
+
+      afficherMessageInsertionSiNecessaire();
+    }
+
+    function getRayonActifKm() {
+      const select = document.getElementById('filtre-rayon');
+      if (!select) return 0;
+      const value = Number(select.value || 0);
+      return Number.isFinite(value) ? value : 0;
+    }
+
+    function setMetier(m) {
+      metierActif = m;
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('actif'));
+      const id = m ? `chip-${m.replace(/\s/g,'_')}` : 'chip-tous';
+      const el = document.getElementById(id);
+      if (el) el.classList.add('actif');
+      afficherFiltres();
+    }
+
+    function afficherFiltres() {
+      const q = document.getElementById('input-recherche').value;
+      const ville = document.getElementById('filtre-ville').value;
+      const dispo = document.getElementById('filtre-dispo').value;
+      const rayonKm = getRayonActifKm();
+
+      let liste = filtrerArtisans(tousLesArtisans, q, metierActif, ville);
+      if (dispo === 'oui') liste = liste.filter(a => a.disponible);
+      if (dispo === 'non') liste = liste.filter(a => !a.disponible);
+
+      if (window.currentUserCoords && Array.isArray(liste) && liste.length) {
+        liste = liste
+          .map(artisan => ({ ...artisan, distanceKm: calculerDistanceKm(window.currentUserCoords.lat, window.currentUserCoords.lng, artisan.latitude, artisan.longitude) }))
+          .filter(artisan => Number.isFinite(artisan.distanceKm) && (rayonKm === 0 || artisan.distanceKm <= rayonKm))
+          .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
+
+        const suffixe = rayonKm > 0 ? ` • rayon ${rayonKm} km` : ' • trié par proximité';
+        document.getElementById('infos-resultats').textContent =
+          `${liste.length} artisan${liste.length > 1 ? 's' : ''} trouvé${liste.length > 1 ? 's' : ''}${suffixe}`;
+      } else {
+        document.getElementById('infos-resultats').textContent =
+          `${liste.length} artisan${liste.length > 1 ? 's' : ''} trouvé${liste.length > 1 ? 's' : ''}`;
+      }
+
+      document.getElementById('grille-artisans').innerHTML = liste.length
+        ? liste.map(a => creerCarteArtisan(a)).join('')
+        : `<div class="message-vide"><div class="vide-icone">🔍</div><p>Aucun artisan trouvé dans ce rayon.<br>Essayez un autre mot-clé ou un rayon plus large.</p></div>`;
+    }
+
+    function demanderLocalisation() {
+      if (!navigator.geolocation) {
+        alert('La géolocalisation n\'est pas disponible dans ce navigateur.');
+        return;
+      }
+
+      const btn = document.getElementById('btn-localisation');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '📍 Recherche en cours…';
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          window.currentUserCoords = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          try {
+            sessionStorage.setItem('artisansbenin-user-lat', String(window.currentUserCoords.lat));
+            sessionStorage.setItem('artisansbenin-user-lng', String(window.currentUserCoords.lng));
+          } catch (e) {}
+
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '📍 Artisans près de moi';
+          }
+
+          if (!document.getElementById('filtre-rayon').value || Number(document.getElementById('filtre-rayon').value) === 0) {
+            document.getElementById('filtre-rayon').value = '10';
+          }
+          afficherFiltres();
+        },
+        () => {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '📍 Artisans près de moi';
+          }
+          alert('Autorisation de localisation refusée. Les artisans restent triés par ville et quartier.');
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+    }
+
+    chargerArtisans();
+  </script>
+</body>
+</html>
